@@ -1,0 +1,11 @@
+# Production Caddyfile — replace both hostnames with your real domain.
+# Caddy automatically obtains and renews TLS certificates via Let's Encrypt.
+# DNS: point yourdomain.com and grafana.yourdomain.com at your EC2 Elastic IP.
+
+grafana.yourdomain.com {
+    reverse_proxy grafana:3000
+}
+
+yourdomain.com {
+    reverse_proxy django:8000
+}
