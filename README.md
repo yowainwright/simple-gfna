@@ -104,16 +104,17 @@ mise run smoke         # full stack smoke test (docker compose up → verify →
 
 ```
 simple-gfna/
-├── django_app/           Django project (views, settings, Dockerfile)
+├── app/                  Django project (views, settings, Dockerfile)
 │   ├── config/           Django config package (settings, urls, wsgi)
 │   ├── demo/             Mock API views
 │   └── tests/            pytest tests
-├── prometheus/           prometheus.yml scrape config
-├── grafana/
-│   └── provisioning/     Auto-provisioned datasource + dashboard JSON
-├── caddy/                Caddyfile for production HTTPS
+├── opts/
+│   ├── prom/             prometheus.yml scrape config
+│   ├── gfna/
+│   │   └── provisioning/ Auto-provisioned datasource + dashboard JSON
+│   └── caddy/            Caddyfile for production HTTPS
 ├── scripts/
-│   ├── generate_traffic.sh   Curl loop that populates dashboards
+│   ├── generate_traffic.py   RxPY traffic generator
 │   └── smoke_test.sh         End-to-end CI check
 ├── docker-compose.yml        Development stack
 └── docker-compose.prod.yml   Production overrides (Caddy, restart policies)

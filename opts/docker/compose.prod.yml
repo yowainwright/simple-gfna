@@ -1,5 +1,5 @@
 # Production overrides — use with:
-#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#   docker compose -f opts/docker/compose.yml -f opts/docker/compose.prod.yml up -d
 #
 # Changes from dev:
 #  - Ports removed from app services (Caddy is the only public entrypoint)
@@ -25,7 +25,7 @@ services:
       - "80:80"
       - "443:443"
     volumes:
-      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../../opts/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
     restart: unless-stopped

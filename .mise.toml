@@ -3,26 +3,23 @@ python = "3.13"
 
 [tasks.up]
 description = "Start the dev stack"
-run = """
-cp -n .env.example .env 2>/dev/null || true
-docker compose up -d --wait
-"""
+run = "op run --env-file=.env -- docker compose -f opts/docker/compose.yml up -d --wait"
 
 [tasks.down]
 description = "Stop the stack"
-run = "docker compose down"
+run = "docker compose -f opts/docker/compose.yml down"
 
 [tasks.clean]
 description = "Stop the stack and remove volumes"
-run = "docker compose down -v"
+run = "docker compose -f opts/docker/compose.yml down -v"
 
 [tasks.build]
 description = "Build Docker images"
-run = "docker compose build"
+run = "op run --env-file=.env -- docker compose -f opts/docker/compose.yml build"
 
 [tasks.test]
 description = "Run unit + metrics tests"
-run = "cd django_app && uv run pytest -v"
+run = "cd app && uv run pytest -v"
 
 [tasks.smoke]
 description = "Full end-to-end smoke test (up → verify → down)"
@@ -30,12 +27,12 @@ run = "./scripts/smoke_test.sh"
 
 [tasks.traffic]
 description = "Generate realistic traffic to populate dashboards"
-run = "cd django_app && uv run python ../scripts/generate_traffic.py"
+run = "cd app && uv run python ../scripts/generate_traffic.py"
 
 [tasks.deploy]
 description = "Deploy production stack (Caddy + HTTPS)"
-run = "docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --wait"
+run = "op run --env-file=.env -- docker compose -f opts/docker/compose.yml -f opts/docker/compose.prod.yml up -d --wait"
 
 [tasks.logs]
 description = "Follow service logs"
-run = "docker compose logs -f"
+run = "docker compose -f opts/docker/compose.yml logs -f"

@@ -1,9 +1,9 @@
 services:
   django:
-    build: ./django_app
+    build: ../../app
     ports:
       - "8000:8000"
-    env_file: .env
+    env_file: ../../.env
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health/')"]
       interval: 10s
@@ -13,7 +13,7 @@ services:
   prometheus:
     image: prom/prometheus:v3.2.1
     volumes:
-      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ../../opts/prom/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus_data:/prometheus
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
@@ -27,7 +27,7 @@ services:
   grafana:
     image: grafana/grafana:11.5.2
     volumes:
-      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../../opts/gfna/provisioning:/etc/grafana/provisioning:ro
       - grafana_data:/var/lib/grafana
     environment:
       - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:-admin}
