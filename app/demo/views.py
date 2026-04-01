@@ -57,7 +57,10 @@ def orders(request):
         return JsonResponse({"error": "invalid JSON"}, status=400)
 
     orders_created.labels(status="created").inc()
-    return JsonResponse({"order": {"item": body.get("item", "unknown"), "id": random.randint(1000, 9999)}}, status=201)
+    return JsonResponse(
+        {"order": {"item": body.get("item", "unknown"), "id": random.randint(1000, 9999)}},
+        status=201,
+    )
 
 
 @require_GET

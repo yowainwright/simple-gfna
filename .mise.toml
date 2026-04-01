@@ -17,9 +17,21 @@ run = "docker compose -f opts/docker/compose.yml down -v"
 description = "Build Docker images"
 run = "op run --env-file=.env -- docker compose -f opts/docker/compose.yml build"
 
+[tasks.setup]
+description = "Install git hooks (run once after cloning)"
+run = "bash scripts/setup.sh"
+
+[tasks.lint]
+description = "Ruff format check + lint"
+run = "cd app && uv run ruff format --check . && uv run ruff check ."
+
 [tasks.test]
 description = "Run unit + metrics tests"
 run = "cd app && uv run pytest -v"
+
+[tasks.e2e]
+description = "Run e2e tests against a running stack (mise run up first)"
+run = "op run --env-file=.env -- sh -c 'cd app && uv run pytest tests/e2e -v'"
 
 [tasks.smoke]
 description = "Full end-to-end smoke test (up → verify → down)"
