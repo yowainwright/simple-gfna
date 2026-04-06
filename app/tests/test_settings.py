@@ -17,7 +17,7 @@ class TestSettings:
         # Settings declares DATABASES = {} — no persistent storage.
         # Django 6+ injects a dummy backend; verify no real engine is present.
         for db in settings.DATABASES.values():
-            assert "dummy" in db.get("ENGINE", "dummy")
+            assert db.get("ENGINE") == "django.db.backends.dummy"
 
     def test_installed_apps_includes_django_prometheus(self):
         assert "django_prometheus" in settings.INSTALLED_APPS

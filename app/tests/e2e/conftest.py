@@ -13,8 +13,13 @@ import pytest
 DJANGO_URL = os.getenv("DJANGO_URL", "http://localhost:8000")
 PROMETHEUS_URL = os.getenv("PROMETHEUS_URL", "http://localhost:9090")
 GRAFANA_URL = os.getenv("GRAFANA_URL", "http://localhost:3000")
-GRAFANA_USER = os.environ["GRAFANA_ADMIN_USER"]
-GRAFANA_PASSWORD = os.environ["GRAFANA_ADMIN_PASSWORD"]
+GRAFANA_USER = os.environ.get("GRAFANA_ADMIN_USER", "admin")
+GRAFANA_PASSWORD = os.environ.get("GRAFANA_ADMIN_PASSWORD")
+if GRAFANA_PASSWORD is None:
+    raise EnvironmentError(
+        "GRAFANA_ADMIN_PASSWORD is not set. "
+        "Run e2e tests via: mise run e2e  (which injects secrets via op run)"
+    )
 
 
 def _is_up(url: str) -> bool:
