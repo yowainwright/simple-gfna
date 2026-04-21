@@ -22,7 +22,7 @@ No project-specific MCP servers are configured. Claude Code's built-in tools (fi
 ```
 app/          Django project — the thing being observed
 opts/
-  docker/     compose.yml + compose.prod.yml
+  docker/     Dockerfile + compose.yml + compose.prod.yml
   prom/       Prometheus scrape config
   gfna/       Grafana provisioning (datasource + dashboard JSON)
   caddy/      Production reverse proxy config

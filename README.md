@@ -185,6 +185,7 @@ simple-grafana/
 │       └── e2e/                Full-stack tests (requires running stack)
 ├── opts/
 │   ├── docker/
+│   │   ├── Dockerfile          Django app image definition
 │   │   ├── compose.yml         Development stack
 │   │   └── compose.prod.yml    Production overrides (Caddy, restart policies)
 │   ├── prom/
