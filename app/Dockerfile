@@ -3,16 +3,18 @@ FROM python:3.13-slim AS builder
 WORKDIR /app
 
 RUN pip install uv
-COPY pyproject.toml .
+COPY pyproject.toml uv.lock .
 # Install production deps only (no dev group)
-RUN uv sync --no-dev
+RUN uv sync --frozen --no-dev
 
 # --- runtime ---
 FROM python:3.13-slim
 WORKDIR /app
 
 COPY --from=builder /app/.venv /app/.venv
-COPY . .
+COPY config ./config
+COPY demo ./demo
+COPY manage.py .
 
 ENV PATH="/app/.venv/bin:$PATH"
 ENV PYTHONDONTWRITEBYTECODE=1

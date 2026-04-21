@@ -3,7 +3,17 @@
 # Run once after cloning: bash scripts/setup.sh
 set -euo pipefail
 
-ROOT="$(git rev-parse --show-toplevel)"
+if ! ROOT="$(git rev-parse --show-toplevel 2>/dev/null)"; then
+    echo "Error: not inside a git repository" >&2
+    exit 1
+fi
+
+UV="${UV:-$(command -v uv 2>/dev/null || echo "$HOME/.local/bin/uv")}"
+if [[ ! -x "$UV" ]]; then
+    echo "Error: uv not found. Install with: curl -LsSf https://astral.sh/uv/install.sh | sh" >&2
+    exit 1
+fi
+
 HOOKS="$ROOT/.git/hooks"
 
 # ---------------------------------------------------------------------------

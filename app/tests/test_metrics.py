@@ -6,9 +6,6 @@ causes the expected Prometheus counters to appear in the /metrics output.
 """
 
 import json
-from unittest.mock import patch
-
-import pytest
 
 
 class TestMetricsEndpoint:
@@ -24,45 +21,41 @@ class TestMetricsEndpoint:
     def test_request_increments_counter(self, client):
         client.get("/api/health/")
         metrics = client.get("/metrics").content.decode()
-        for line in metrics.splitlines():
-            if (
-                "django_http_requests_total_by_method_total" in line
-                and 'method="GET"' in line
-                and not line.startswith("#")
-            ):
-                assert float(line.split()[-1]) > 0
-                return
-        pytest.fail("GET request counter not found in /metrics output")
+        counter_lines = [
+            line
+            for line in metrics.splitlines()
+            if "django_http_requests_total_by_method_total" in line
+            and 'method="GET"' in line
+            and not line.startswith("#")
+        ]
+        assert counter_lines, "GET counter not found in /metrics — matching lines: " + str(
+            [ln for ln in metrics.splitlines() if "django_http_requests" in ln]
+        )
+        assert float(counter_lines[0].split()[-1]) > 0, f"Counter is zero: {counter_lines[0]}"
 
     def test_orders_custom_metric_present(self, client):
         assert b"orders_created_total" in client.get("/metrics").content
 
-    def test_orders_created_label_after_successful_order(self, client):
-        with patch("demo.views.random.random", return_value=0.5):
-            client.post(
-                "/api/orders/",
-                data=json.dumps({"item": "x"}),
-                content_type="application/json",
-            )
-        metrics = client.get("/metrics").content.decode()
-        assert 'orders_created_total{status="created"}' in metrics
+    def test_orders_created_label_after_successful_order(self, client, force_pass):
+        client.post(
+            "/api/orders/",
+            data=json.dumps({"item": "x"}),
+            content_type="application/json",
+        )
+        assert 'orders_created_total{status="created"}' in client.get("/metrics").content.decode()
 
-    def test_orders_rejected_label_after_random_rejection(self, client):
-        with patch("demo.views.random.random", return_value=0.01):
-            client.post(
-                "/api/orders/",
-                data=json.dumps({"item": "x"}),
-                content_type="application/json",
-            )
-        metrics = client.get("/metrics").content.decode()
-        assert 'orders_created_total{status="rejected"}' in metrics
+    def test_orders_rejected_label_after_random_rejection(self, client, force_reject):
+        client.post(
+            "/api/orders/",
+            data=json.dumps({"item": "x"}),
+            content_type="application/json",
+        )
+        assert 'orders_created_total{status="rejected"}' in client.get("/metrics").content.decode()
 
-    def test_orders_rejected_label_after_invalid_json(self, client):
-        with patch("demo.views.random.random", return_value=0.5):
-            client.post(
-                "/api/orders/",
-                data="bad-json{",
-                content_type="application/json",
-            )
-        metrics = client.get("/metrics").content.decode()
-        assert 'orders_created_total{status="rejected"}' in metrics
+    def test_orders_rejected_label_after_invalid_json(self, client, force_pass):
+        client.post(
+            "/api/orders/",
+            data="bad-json{",
+            content_type="application/json",
+        )
+        assert 'orders_created_total{status="rejected"}' in client.get("/metrics").content.decode()

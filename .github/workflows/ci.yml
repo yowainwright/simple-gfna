@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+
+      - name: Install deps
+        run: uv sync --dev
+        working-directory: app
+
+      - name: Ruff format check
+        run: uv run ruff format --check .
+        working-directory: app
+
+      - name: Ruff lint
+        run: uv run ruff check .
+        working-directory: app
+
+      - name: Unit tests
+        run: uv run pytest -v --ignore=tests/e2e
+        working-directory: app
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: lint-and-test
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Write .env
+        run: |
+          cat > .env << EOF
+          DJANGO_SECRET_KEY=${{ secrets.DJANGO_SECRET_KEY }}
+          DJANGO_DEBUG=false
+          DJANGO_ALLOWED_HOSTS=*
+          GRAFANA_ADMIN_USER=admin
+          GRAFANA_ADMIN_PASSWORD=${{ secrets.GRAFANA_ADMIN_PASSWORD }}
+          EOF
+
+      - name: Start stack
+        run: docker compose -f opts/docker/compose.yml up -d --wait
+
+      - name: Wait for Prometheus
+        run: timeout 60 bash -c 'until curl -sf http://localhost:9090/-/ready; do sleep 2; done'
+
+      - name: Wait for Grafana
+        run: timeout 60 bash -c 'until curl -sf http://localhost:3000/api/health; do sleep 2; done'
+
+      - uses: astral-sh/setup-uv@v5
+
+      - name: Install deps
+        run: uv sync --dev
+        working-directory: app
+
+      - name: E2E tests
+        env:
+          GRAFANA_ADMIN_USER: admin
+          GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
+        run: uv run pytest tests/e2e -v --no-cov
+        working-directory: app
+
+      - name: Tear down
+        if: always()
+        run: docker compose -f opts/docker/compose.yml down -v

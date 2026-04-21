@@ -31,12 +31,13 @@ class TestDjangoAPI:
         assert r.status_code in (201, 400)
 
     def test_orders_eventually_succeeds(self, django_url):
-        for _ in range(20):
+        # 5% rejection rate: P(all 50 requests reject) = 0.05^50, effectively zero.
+        for _ in range(50):
             r = httpx.post(f"{django_url}/api/orders/", json={"item": "e2e-widget"})
             if r.status_code == 201:
                 assert r.json()["order"]["item"] == "e2e-widget"
                 return
-        pytest.fail("All 20 order attempts were rejected — random rejection rate may be too high")
+        pytest.fail("All 50 order attempts rejected — is the rejection rate above 5%?")
 
     def test_product_known_id(self, django_url):
         r = httpx.get(f"{django_url}/api/products/1/")

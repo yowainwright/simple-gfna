@@ -13,8 +13,7 @@ import pytest
 DJANGO_URL = os.getenv("DJANGO_URL", "http://localhost:8000")
 PROMETHEUS_URL = os.getenv("PROMETHEUS_URL", "http://localhost:9090")
 GRAFANA_URL = os.getenv("GRAFANA_URL", "http://localhost:3000")
-GRAFANA_USER = os.environ["GRAFANA_ADMIN_USER"]
-GRAFANA_PASSWORD = os.environ["GRAFANA_ADMIN_PASSWORD"]
+GRAFANA_USER = os.environ.get("GRAFANA_ADMIN_USER", "admin")
 
 
 def _is_up(url: str) -> bool:
@@ -47,5 +46,11 @@ def grafana_url(django_url):
 
 
 @pytest.fixture(scope="session")
-def grafana_auth():
-    return (GRAFANA_USER, GRAFANA_PASSWORD)
+def grafana_auth(grafana_url):
+    grafana_password = os.environ.get("GRAFANA_ADMIN_PASSWORD")
+    if grafana_password is None:
+        pytest.fail(
+            "GRAFANA_ADMIN_PASSWORD is not set. "
+            "Run e2e tests via: mise run e2e  (which injects secrets via op run)"
+        )
+    return (GRAFANA_USER, grafana_password)
