@@ -6,12 +6,33 @@
 
 set -euo pipefail
 
-GRAFANA_PASS="${GRAFANA_ADMIN_PASSWORD:-admin}"
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+COMPOSE_FILE="$ROOT/opts/docker/compose.yml"
+ENV_FILE="$ROOT/.env"
 PASS=0
 FAIL=0
+TEARDOWN_COMPLETE=0
+COMPOSE=(docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE")
 
 ok()   { echo "  [PASS] $1"; PASS=$((PASS + 1)); }
 fail() { echo "  [FAIL] $1"; FAIL=$((FAIL + 1)); }
+
+read_env_value() {
+    local key="$1"
+    [[ -f "$ENV_FILE" ]] || return 1
+    awk -F= -v key="$key" '$1 == key { print substr($0, index($0, "=") + 1); exit }' "$ENV_FILE"
+}
+
+GRAFANA_PASS="${GRAFANA_ADMIN_PASSWORD:-$(read_env_value GRAFANA_ADMIN_PASSWORD 2>/dev/null || echo admin)}"
+
+cleanup() {
+    if [[ "$TEARDOWN_COMPLETE" -eq 0 ]]; then
+        echo
+        echo "==> Tearing down stack"
+        "${COMPOSE[@]}" down -v >/dev/null 2>&1 || true
+    fi
+}
+trap cleanup EXIT
 
 wait_for() {
     local url="$1" label="$2" retries=30
@@ -27,8 +48,38 @@ wait_for() {
     return 1
 }
 
+wait_for_check() {
+    local label="$1" retries="${2:-30}"; shift 2
+    echo "  Waiting for $label..."
+    for ((i = 1; i <= retries; i++)); do
+        if "$@" >/dev/null 2>&1; then
+            ok "$label is ready"
+            return 0
+        fi
+        sleep 2
+    done
+    fail "$label did not become ready after $((retries * 2))s"
+    return 1
+}
+
+prometheus_target_is_up() {
+    local health
+    health=$(
+        curl -sf "http://localhost:9090/api/v1/targets" \
+            | jq -r '.data.activeTargets[]? | select(.scrapeUrl | contains(":8000")) | .health' \
+            | head -n 1
+    )
+    [[ "$health" == "up" ]]
+}
+
+grafana_dashboards_are_provisioned() {
+    local count
+    count=$(curl -sf -u "admin:${GRAFANA_PASS}" "http://localhost:3000/api/search?type=dash-db" | jq '. | length')
+    [[ "$count" -ge 1 ]]
+}
+
 echo "==> Starting stack"
-docker compose up -d --wait
+"${COMPOSE[@]}" up -d --wait
 
 echo
 echo "==> Checking services"
@@ -47,25 +98,19 @@ fi
 
 echo
 echo "==> Verifying Prometheus target"
-TARGET_STATE=$(curl -sf "http://localhost:9090/api/v1/targets" | jq -r '.data.activeTargets[0].health')
-if [[ "$TARGET_STATE" == "up" ]]; then
-    ok "Prometheus target is 'up'"
-else
-    fail "Prometheus target state: $TARGET_STATE (expected 'up')"
-fi
+wait_for_check "Prometheus target" 30 prometheus_target_is_up
 
 echo
 echo "==> Verifying Grafana provisioned dashboard"
-DASH_COUNT=$(curl -sf -u "admin:${GRAFANA_PASS}" "http://localhost:3000/api/search?type=dash-db" | jq '. | length')
-if [[ "$DASH_COUNT" -ge 1 ]]; then
+if wait_for_check "Grafana dashboards" 30 grafana_dashboards_are_provisioned; then
+    DASH_COUNT=$(curl -sf -u "admin:${GRAFANA_PASS}" "http://localhost:3000/api/search?type=dash-db" | jq '. | length')
     ok "Grafana has $DASH_COUNT provisioned dashboard(s)"
-else
-    fail "No dashboards found in Grafana"
 fi
 
 echo
 echo "==> Tearing down stack"
-docker compose down -v
+"${COMPOSE[@]}" down -v
+TEARDOWN_COMPLETE=1
 
 echo
 echo "=============================="

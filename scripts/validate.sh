@@ -86,6 +86,25 @@ fetch_metrics() {
     curl -sf --max-time 5 "${base_url}/metrics"
 }
 
+# Send one valid order request so the labeled counter is materialized in /metrics.
+#
+# Usage:
+#   seed_order_metric "http://localhost:8000"
+seed_order_metric() {
+    local base_url="${1%/}"
+    local attempt
+    for attempt in 1 2 3 4 5; do
+        if curl -fs --max-time 5 \
+            -H "Content-Type: application/json" \
+            -d '{"item":"validation-probe"}' \
+            "${base_url}/api/orders/" \
+            -o /dev/null; then
+            return 0
+        fi
+    done
+    return 1
+}
+
 # ---------------------------------------------------------------------------
 # Validation suite — override check_service / fetch_metrics to test.
 # ---------------------------------------------------------------------------
@@ -99,7 +118,6 @@ validate_stack() {
     local base_url="${1:-http://localhost:8000}"
     local pass=0 fail=0
     local metrics
-    metrics=$(fetch_metrics "$base_url" 2>/dev/null || true)
 
     _check() {
         local label="$1"; shift
@@ -124,6 +142,10 @@ validate_stack() {
 
     _check "django health"           check_service "${base_url}/api/health/"
     _check "metrics endpoint"        check_service "${base_url}/metrics"
+    _check "order probe accepted"    seed_order_metric "$base_url"
+
+    metrics=$(fetch_metrics "$base_url" 2>/dev/null || true)
+
     _check "request counter present" _metric_present "django_http_requests_total_by_method_total"
     _check "orders counter present"  _metric_present "orders_created_total"
     _check "GET requests > 0"        _counter_gt_zero "django_http_requests_total_by_method_total" "method" "GET"

@@ -239,6 +239,43 @@ test_fetch_metrics__strips_trailing_slash_from_base_url() {
 }
 
 # ---------------------------------------------------------------------------
+# seed_order_metric — override curl to simulate POST behaviour
+# ---------------------------------------------------------------------------
+
+test_seed_order_metric__succeeds_on_http_response() {
+    curl() { return 0; }
+    assert_succeeds \
+        "seed_order_metric: returns 0 when curl gets a successful HTTP response" \
+        seed_order_metric "http://localhost:8000"
+    unset -f curl
+}
+
+test_seed_order_metric__fails_when_curl_errors() {
+    curl() { return 7; }  # 7 = failed to connect
+    assert_fails \
+        "seed_order_metric: returns non-zero when every POST attempt fails" \
+        seed_order_metric "http://localhost:8000"
+    unset -f curl
+}
+
+test_seed_order_metric__retries_until_a_post_succeeds() {
+    local calls=0
+    curl() {
+        calls=$((calls + 1))
+        [[ $calls -eq 3 ]]
+    }
+
+    if seed_order_metric "http://localhost:8000" && [[ $calls -eq 3 ]]; then
+        _pass "seed_order_metric: retries until a POST succeeds"
+    else
+        _fail "seed_order_metric: retries until a POST succeeds" \
+            "expected 3 curl calls, got $calls"
+    fi
+
+    unset -f curl
+}
+
+# ---------------------------------------------------------------------------
 # validate_stack — override check_service + fetch_metrics per scenario
 # ---------------------------------------------------------------------------
 
@@ -247,6 +284,7 @@ orders_created_total{status="created"} 3.0'
 
 test_validate_stack__all_pass_when_stack_healthy() {
     check_service() { return 0; }
+    seed_order_metric() { return 0; }
     fetch_metrics() { printf '%s\n' "$_healthy_metrics"; }
 
     local output
@@ -259,11 +297,12 @@ test_validate_stack__all_pass_when_stack_healthy() {
             "$(printf '%s' "$output" | grep failed)"
     fi
 
-    unset -f check_service fetch_metrics
+    unset -f check_service seed_order_metric fetch_metrics
 }
 
 test_validate_stack__fails_when_service_unreachable() {
     check_service() { return 1; }
+    seed_order_metric() { return 0; }
     fetch_metrics() { printf '%s\n' "$_healthy_metrics"; }
 
     local output
@@ -276,11 +315,12 @@ test_validate_stack__fails_when_service_unreachable() {
             "no FAIL lines in output"
     fi
 
-    unset -f check_service fetch_metrics
+    unset -f check_service seed_order_metric fetch_metrics
 }
 
 test_validate_stack__fails_when_metrics_empty() {
     check_service() { return 0; }
+    seed_order_metric() { return 0; }
     fetch_metrics() { printf ''; }
 
     local output
@@ -293,7 +333,25 @@ test_validate_stack__fails_when_metrics_empty() {
             "no FAIL lines in output"
     fi
 
-    unset -f check_service fetch_metrics
+    unset -f check_service seed_order_metric fetch_metrics
+}
+
+test_validate_stack__fails_when_order_probe_fails() {
+    check_service() { return 0; }
+    seed_order_metric() { return 7; }
+    fetch_metrics() { printf '%s\n' "$_healthy_metrics"; }
+
+    local output
+    output=$(validate_stack "http://localhost:8000" || true)
+
+    if printf '%s' "$output" | grep -q "\[FAIL\] order probe accepted"; then
+        _pass "validate_stack: reports failure when order probe cannot be sent"
+    else
+        _fail "validate_stack: reports failure when order probe cannot be sent" \
+            "missing order probe failure"
+    fi
+
+    unset -f check_service seed_order_metric fetch_metrics
 }
 
 # ---------------------------------------------------------------------------

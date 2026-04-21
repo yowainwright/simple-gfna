@@ -31,7 +31,7 @@ class TestDjangoAPI:
         assert r.status_code in (201, 400)
 
     def test_orders_eventually_succeeds(self, django_url):
-        # 5% rejection rate: P(all 50 fail) = 0.95^50 ≈ 7.7% — acceptable for CI
+        # 5% rejection rate: P(all 50 requests reject) = 0.05^50, effectively zero.
         for _ in range(50):
             r = httpx.post(f"{django_url}/api/orders/", json={"item": "e2e-widget"})
             if r.status_code == 201:
