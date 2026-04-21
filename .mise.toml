@@ -33,6 +33,14 @@ run = "cd app && uv run pytest -v"
 description = "Run e2e tests against a running stack (mise run up first)"
 run = "op run --env-file=.env -- sh -c 'cd app && uv run pytest tests/e2e -v'"
 
+[tasks.validate]
+description = "Validate a running stack (mise run up first)"
+run = "bash scripts/validate.sh"
+
+[tasks."test:scripts"]
+description = "Test bash scripts in scripts/"
+run = "bash scripts/test_validate.sh"
+
 [tasks.smoke]
 description = "Full end-to-end smoke test (up → verify → down)"
 run = "./scripts/smoke_test.sh"

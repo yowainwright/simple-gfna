@@ -112,8 +112,8 @@ DJANGO_KEY=$(python3 -c 'import secrets; print(secrets.token_hex(50))')
 GRAFANA_PASS=changeme123
 
 sed -i.bak \
-  "s|op://Private/simple-grafana/django-secret-key|$DJANGO_KEY|" \
-  "s|op://Private/simple-grafana/grafana-admin-password|$GRAFANA_PASS|" \
+  -e "s|op://Private/simple-grafana/django-secret-key|$DJANGO_KEY|" \
+  -e "s|op://Private/simple-grafana/grafana-admin-password|$GRAFANA_PASS|" \
   .env
 
 # Start the stack directly (bypasses op run)
@@ -157,9 +157,11 @@ All panels refresh every 10 s. Expect data within 30 s of starting traffic (one 
 ## Running tests
 
 ```bash
-mise run test      # pytest — unit + metrics tests, 90 % coverage gate
-mise run e2e       # e2e tests against a running stack (mise run up first)
-mise run smoke     # full smoke test: docker compose up → verify → down
+mise run test          # pytest — unit + metrics tests, 90 % coverage gate
+mise run e2e           # e2e tests against a running stack (mise run up first)
+mise run validate      # validate a running stack (health, metrics, counters)
+mise run test:scripts  # unit tests for bash scripts (no stack required)
+mise run smoke         # full smoke test: docker compose up → verify → down
 ```
 
 The unit tests mock all randomness and sleeps so they run in under 1 s and never flake.
@@ -194,6 +196,8 @@ simple-grafana/
 ├── scripts/
 │   ├── generate_traffic.py     RxPY traffic generator (5 endpoints, realistic intervals)
 │   ├── setup.sh                Installs git hooks (pre-commit, post-merge)
+│   ├── validate.sh             Validates a running stack (composable pure functions)
+│   ├── test_validate.sh        Unit tests for validate.sh (no stack required)
 │   └── smoke_test.sh           End-to-end CI check
 ├── .env                        Secret references (op:// paths, resolved at runtime)
 ├── .env.example                Template — documents required fields

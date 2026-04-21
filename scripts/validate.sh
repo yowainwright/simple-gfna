@@ -104,9 +104,9 @@ validate_stack() {
     _check() {
         local label="$1"; shift
         if "$@" 2>/dev/null; then
-            printf '  [PASS] %s\n' "$label"; ((pass++))
+            printf '  [PASS] %s\n' "$label"; pass=$((pass + 1))
         else
-            printf '  [FAIL] %s\n' "$label"; ((fail++))
+            printf '  [FAIL] %s\n' "$label"; fail=$((fail + 1))
         fi
     }
 

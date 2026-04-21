@@ -7,8 +7,6 @@ causes the expected Prometheus counters to appear in the /metrics output.
 
 import json
 
-import pytest
-
 
 class TestMetricsEndpoint:
     def test_returns_200(self, client):
@@ -24,13 +22,14 @@ class TestMetricsEndpoint:
         client.get("/api/health/")
         metrics = client.get("/metrics").content.decode()
         counter_lines = [
-            line for line in metrics.splitlines()
+            line
+            for line in metrics.splitlines()
             if "django_http_requests_total_by_method_total" in line
             and 'method="GET"' in line
             and not line.startswith("#")
         ]
         assert counter_lines, "GET counter not found in /metrics — matching lines: " + str(
-            [l for l in metrics.splitlines() if "django_http_requests" in l]
+            [ln for ln in metrics.splitlines() if "django_http_requests" in ln]
         )
         assert float(counter_lines[0].split()[-1]) > 0, f"Counter is zero: {counter_lines[0]}"
 

@@ -22,8 +22,8 @@ source "$SCRIPTS_DIR/validate.sh"
 _pass=0
 _fail=0
 
-_pass() { printf '  [PASS] %s\n' "$1"; ((_pass++)); }
-_fail() { printf '  [FAIL] %s — %s\n' "$1" "$2"; ((_fail++)); }
+_pass() { printf '  [PASS] %s\n' "$1"; _pass=$((_pass + 1)); }
+_fail() { printf '  [FAIL] %s — %s\n' "$1" "$2"; _fail=$((_fail + 1)); }
 
 # Assert a pipeline of (text | function [args...]) exits 0.
 assert_pipe_succeeds() {
@@ -49,7 +49,7 @@ assert_pipe_fails() {
 assert_pipe_output() {
     local desc="$1" text="$2" expected="$3"; shift 3
     local actual
-    actual=$(printf '%s\n' "$text" | "$@" 2>/dev/null)
+    actual=$(printf '%s\n' "$text" | "$@" 2>/dev/null) || true
     if [[ "$actual" == "$expected" ]]; then
         _pass "$desc"
     else
@@ -81,7 +81,7 @@ assert_fails() {
 assert_output() {
     local desc="$1" expected="$2"; shift 2
     local actual
-    actual=$("$@" 2>/dev/null)
+    actual=$("$@" 2>/dev/null) || true
     if [[ "$actual" == "$expected" ]]; then
         _pass "$desc"
     else
@@ -229,7 +229,7 @@ test_fetch_metrics__returns_curl_body() {
 test_fetch_metrics__strips_trailing_slash_from_base_url() {
     local called_url=""
     curl() { called_url="$*"; printf 'metric 1.0\n'; }
-    fetch_metrics "http://localhost:8000/"
+    fetch_metrics "http://localhost:8000/" > /dev/null
     if [[ "$called_url" == *"http://localhost:8000/metrics"* ]]; then
         _pass "fetch_metrics: strips trailing slash before appending /metrics"
     else

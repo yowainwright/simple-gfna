@@ -95,8 +95,7 @@ class TestOrdersEndpoint:
 
     def test_empty_body_treated_as_empty_dict(self, client, force_pass):
         assert (
-            client.post("/api/orders/", data="", content_type="application/json").status_code
-            == 201
+            client.post("/api/orders/", data="", content_type="application/json").status_code == 201
         )
 
     def test_get_not_allowed(self, client):
