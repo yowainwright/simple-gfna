@@ -62,7 +62,7 @@ Install these before cloning:
 |------|---------|---------|
 | **Docker** + Compose plugin | Runs the full stack | [docs.docker.com](https://docs.docker.com/get-docker/) |
 | **mise** | Installs Python 3.13, uv, and runs tasks | [mise.jdx.dev](https://mise.jdx.dev/getting-started.html) |
-| **1Password CLI (`op`)** | Injects secrets at runtime — required for `mise run up/e2e/deploy` | [developer.1password.com](https://developer.1password.com/docs/cli/get-started/) |
+| **1Password CLI (`op`)** | Optional: resolves the committed `.env.example` secret references for `mise run up/e2e/deploy/smoke` | [developer.1password.com](https://developer.1password.com/docs/cli/get-started/) |
 
 > **No 1Password?** See [Without 1Password](#without-1password) below.
 
@@ -79,13 +79,15 @@ mise install          # installs Python 3.13 + uv
 # 2. Install git hooks (one-time)
 mise run setup
 
-# 3. Create the 1Password vault item (one-time — skip if it already exists)
+# 3. If you're using 1Password, create the vault item referenced by .env.example
 op item create --vault Private --category login --title "simple-grafana" \
   "django-secret-key=$(python3 -c 'import secrets; print(secrets.token_hex(50))')" \
-  "grafana-admin-password=changeme123"
+  "grafana-admin-password=$(python3 -c 'import secrets; print(secrets.token_urlsafe(18))')"
 
 # 4. Start the stack
 mise run up
+
+# If you're not using 1Password, follow "Without 1Password" first.
 
 # 5. In a second terminal, generate traffic so dashboards populate immediately
 mise run traffic
@@ -104,12 +106,14 @@ Open **http://localhost:3000** → log in with `admin` / the password you set fo
 
 ## Without 1Password
 
-Replace the `op://` references in `.env` with real values, then run Docker Compose directly:
+Copy the committed template to `.env`, replace the `op://` references with real values, then run Docker Compose directly:
 
 ```bash
+cp .env.example .env
+
 # Generate a secret key and pick a Grafana password
 DJANGO_KEY=$(python3 -c 'import secrets; print(secrets.token_hex(50))')
-GRAFANA_PASS=changeme123
+GRAFANA_PASS=$(python3 -c 'import secrets; print(secrets.token_urlsafe(18))')
 
 sed -i.bak \
   -e "s|op://Private/simple-grafana/django-secret-key|$DJANGO_KEY|" \
@@ -185,6 +189,7 @@ simple-grafana/
 │       └── e2e/                Full-stack tests (requires running stack)
 ├── opts/
 │   ├── docker/
+│   │   ├── Dockerfile          Django app image definition
 │   │   ├── compose.yml         Development stack
 │   │   └── compose.prod.yml    Production overrides (Caddy, restart policies)
 │   ├── prom/
@@ -199,8 +204,8 @@ simple-grafana/
 │   ├── validate.sh             Validates a running stack (composable pure functions)
 │   ├── test_validate.sh        Unit tests for validate.sh (no stack required)
 │   └── smoke_test.sh           End-to-end CI check
-├── .env                        Secret references (op:// paths, resolved at runtime)
-├── .env.example                Template — documents required fields
+├── .env                        Optional local overrides for non-1Password use (gitignored)
+├── .env.example                Committed template with op:// references
 └── .mise.toml                  Task definitions and tool versions
 ```
 
@@ -241,13 +246,14 @@ cd simple-grafana
 
 # Set real values for production
 cp .env.example .env
-nano .env   # replace op:// refs with real values: DJANGO_SECRET_KEY, GRAFANA_ADMIN_PASSWORD
+nano .env   # set DJANGO_SECRET_KEY, GRAFANA_ADMIN_PASSWORD, DJANGO_ALLOWED_HOSTS=yourdomain.com,grafana.yourdomain.com
 
 # Update the Caddyfile with your actual domain
 nano opts/caddy/Caddyfile
 
-mise run deploy
-# Caddy automatically obtains TLS certificates on first request
+docker compose -f opts/docker/compose.yml -f opts/docker/compose.prod.yml up -d --wait
+# Caddy automatically obtains TLS certificates on first request.
+# /metrics stays private; Prometheus scrapes Django over the internal Docker network.
 ```
 
 ### 4. DNS
@@ -298,7 +304,8 @@ For custom business metrics, use `prometheus_client` directly — `demo/views.py
 |---------|-----------|-------------------|
 | Metrics pipeline | `django-prometheus` only | Add [OpenTelemetry](https://opentelemetry.io/docs/languages/python/) for traces + logs + metrics |
 | Grafana hosting | Self-hosted on EC2 | [Grafana Cloud free tier](https://grafana.com/products/cloud/) (10k series, 14-day retention) |
-| Secrets | `.env` with op:// refs | AWS Secrets Manager or Parameter Store |
+| Secrets | `.env.example` via 1Password, or a local `.env` | AWS Secrets Manager or Parameter Store |
+| Metrics exposure | Caddy blocks public `/metrics` | Keep `/metrics` internal or add auth if you must expose it |
 | Alerting | None | Grafana alerting rules or Prometheus Alertmanager |
 | Multi-worker gunicorn | `workers=1` | Set `prometheus_multiproc_dir` and `PROMETHEUS_MULTIPROC_MODE=true` |
 | Django hardening | `DEBUG=false` + `ALLOWED_HOSTS` | Add logging, HSTS, and rate limiting |

@@ -1,7 +1,7 @@
 """
 E2E test fixtures. Run via: mise run e2e
 
-Secrets are injected by `op run --env-file=.env` in the mise task —
+Secrets are injected by `op run --env-file=.env.example` in the mise task —
 do not hardcode credentials here.
 """
 
@@ -51,6 +51,6 @@ def grafana_auth(grafana_url):
     if grafana_password is None:
         pytest.fail(
             "GRAFANA_ADMIN_PASSWORD is not set. "
-            "Run e2e tests via: mise run e2e  (which injects secrets via op run)"
+            "Run e2e tests via: mise run e2e (which injects secrets via op run)"
         )
     return (GRAFANA_USER, grafana_password)

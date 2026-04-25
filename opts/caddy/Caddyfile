@@ -7,5 +7,10 @@ grafana.yourdomain.com {
 }
 
 yourdomain.com {
+    # Prometheus scrapes Django over the internal Docker network.
+    # Keep the raw metrics endpoint off the public internet.
+    @metrics path /metrics /metrics/*
+    respond @metrics 403
+
     reverse_proxy django:8000
 }

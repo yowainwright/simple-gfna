@@ -12,7 +12,11 @@ ENV_FILE="$ROOT/.env"
 PASS=0
 FAIL=0
 TEARDOWN_COMPLETE=0
-COMPOSE=(docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE")
+COMPOSE=(docker compose -f "$COMPOSE_FILE")
+
+if [[ -f "$ENV_FILE" ]]; then
+    COMPOSE=(docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE")
+fi
 
 ok()   { echo "  [PASS] $1"; PASS=$((PASS + 1)); }
 fail() { echo "  [FAIL] $1"; FAIL=$((FAIL + 1)); }
@@ -23,7 +27,16 @@ read_env_value() {
     awk -F= -v key="$key" '$1 == key { print substr($0, index($0, "=") + 1); exit }' "$ENV_FILE"
 }
 
-GRAFANA_PASS="${GRAFANA_ADMIN_PASSWORD:-$(read_env_value GRAFANA_ADMIN_PASSWORD 2>/dev/null || echo admin)}"
+GRAFANA_PASS="${GRAFANA_ADMIN_PASSWORD:-}"
+if [[ -z "$GRAFANA_PASS" && -f "$ENV_FILE" ]]; then
+    GRAFANA_PASS="$(read_env_value GRAFANA_ADMIN_PASSWORD 2>/dev/null || true)"
+fi
+
+if [[ -z "$GRAFANA_PASS" ]]; then
+    echo "Error: GRAFANA_ADMIN_PASSWORD is not set." >&2
+    echo "Run via: mise run smoke or set it in your shell/.env." >&2
+    exit 1
+fi
 
 cleanup() {
     if [[ "$TEARDOWN_COMPLETE" -eq 0 ]]; then
