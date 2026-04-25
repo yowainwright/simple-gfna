@@ -3,7 +3,7 @@ python = "3.13"
 
 [tasks.up]
 description = "Start the dev stack"
-run = "op run --env-file=.env -- docker compose -f opts/docker/compose.yml up -d --wait"
+run = "op run --env-file=.env.example -- docker compose -f opts/docker/compose.yml up -d --wait"
 
 [tasks.down]
 description = "Stop the stack"
@@ -15,7 +15,7 @@ run = "docker compose -f opts/docker/compose.yml down -v"
 
 [tasks.build]
 description = "Build Docker images"
-run = "op run --env-file=.env -- docker compose -f opts/docker/compose.yml build"
+run = "op run --env-file=.env.example -- docker compose -f opts/docker/compose.yml build"
 
 [tasks.setup]
 description = "Install git hooks (run once after cloning)"
@@ -31,7 +31,7 @@ run = "cd app && uv run pytest -v --ignore=tests/e2e"
 
 [tasks.e2e]
 description = "Run e2e tests against a running stack (mise run up first)"
-run = "op run --env-file=.env -- sh -c 'cd app && uv run pytest tests/e2e -v --no-cov'"
+run = "op run --env-file=.env.example -- sh -c 'cd app && uv run pytest tests/e2e -v --no-cov'"
 
 [tasks.validate]
 description = "Validate a running stack (mise run up first)"
@@ -43,7 +43,7 @@ run = "bash scripts/test_validate.sh"
 
 [tasks.smoke]
 description = "Full end-to-end smoke test (up → verify → down)"
-run = "./scripts/smoke_test.sh"
+run = "op run --env-file=.env.example -- ./scripts/smoke_test.sh"
 
 [tasks.traffic]
 description = "Generate realistic traffic to populate dashboards"
@@ -51,7 +51,7 @@ run = "cd app && uv run python ../scripts/generate_traffic.py"
 
 [tasks.deploy]
 description = "Deploy production stack (Caddy + HTTPS)"
-run = "op run --env-file=.env -- docker compose -f opts/docker/compose.yml -f opts/docker/compose.prod.yml up -d --wait"
+run = "op run --env-file=.env.example -- docker compose -f opts/docker/compose.yml -f opts/docker/compose.prod.yml up -d --wait"
 
 [tasks.logs]
 description = "Follow service logs"

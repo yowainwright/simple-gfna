@@ -29,6 +29,9 @@ jobs:
         run: uv run pytest -v --ignore=tests/e2e
         working-directory: app
 
+      - name: Script tests
+        run: bash scripts/test_validate.sh
+
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -36,15 +39,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Write .env
+      - name: Generate ephemeral test config
         run: |
-          cat > .env << EOF
-          DJANGO_SECRET_KEY=${{ secrets.DJANGO_SECRET_KEY }}
-          DJANGO_DEBUG=false
-          DJANGO_ALLOWED_HOSTS=*
-          GRAFANA_ADMIN_USER=admin
-          GRAFANA_ADMIN_PASSWORD=${{ secrets.GRAFANA_ADMIN_PASSWORD }}
-          EOF
+          echo "DJANGO_SECRET_KEY=$(python3 -c 'import secrets; print(secrets.token_hex(50))')" >> "$GITHUB_ENV"
+          echo "DJANGO_DEBUG=false" >> "$GITHUB_ENV"
+          echo "DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1,django" >> "$GITHUB_ENV"
+          echo "GRAFANA_ADMIN_USER=admin" >> "$GITHUB_ENV"
+          echo "GRAFANA_ADMIN_PASSWORD=$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')" >> "$GITHUB_ENV"
 
       - name: Start stack
         run: docker compose -f opts/docker/compose.yml up -d --wait
@@ -62,9 +63,6 @@ jobs:
         working-directory: app
 
       - name: E2E tests
-        env:
-          GRAFANA_ADMIN_USER: admin
-          GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
         run: uv run pytest tests/e2e -v --no-cov
         working-directory: app
 

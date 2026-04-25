@@ -135,7 +135,7 @@ celerybeat.pid
 *.sage.py
 
 # Environments
-# .env is committed — it contains op:// references, not actual secrets
+.env
 .envrc
 .venv
 env/
