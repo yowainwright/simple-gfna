@@ -158,6 +158,81 @@ All panels refresh every 10 s. Expect data within 30 s of starting traffic (one 
 
 ---
 
+## Scenario walkthroughs
+
+If you want general background activity, run `mise run traffic`.
+If you want to see one situation at a time, open `http://localhost:3000/d/django-overview/django-overview`, stop any running traffic generator, then use one of the snippets below and wait 15-30 s for Prometheus + Grafana to refresh.
+
+1. Healthy baseline traffic
+
+```bash
+for i in {1..25}; do
+  curl -s http://localhost:8000/api/health/ > /dev/null
+done
+```
+
+Look for `Request Rate by Method` to show steady `GET` traffic, `Response Status Distribution` to skew heavily toward `200`, and `Error Rate %` to stay near zero.
+
+2. Normal read traffic with light latency
+
+```bash
+for i in {1..25}; do
+  curl -s http://localhost:8000/api/users/ > /dev/null
+done
+```
+
+Look for `Request Rate by Endpoint` to show the users view, and `Response Latency (p50 / p95 / p99)` to move slightly without spiking hard.
+
+3. Successful order creation
+
+```bash
+for i in {1..15}; do
+  curl -s \
+    -X POST \
+    -H 'Content-Type: application/json' \
+    -d '{"item":"widget"}' \
+    http://localhost:8000/api/orders/ > /dev/null
+done
+```
+
+Look for `Orders Created (custom metric)` to rise, and `Request Rate by Method` to show `POST`. You may also see a small amount of `400` noise because the demo intentionally rejects about 5% of order requests.
+
+4. Forced `400` errors
+
+```bash
+for i in {1..15}; do
+  curl -s \
+    -X POST \
+    -H 'Content-Type: application/json' \
+    --data 'not-json' \
+    http://localhost:8000/api/orders/ > /dev/null
+done
+```
+
+Look for `Error Rate %` to jump and `Response Status Distribution` to show more `400` responses.
+
+5. Forced `404` errors
+
+```bash
+for i in {1..15}; do
+  curl -s http://localhost:8000/api/products/9999/ > /dev/null
+done
+```
+
+Look for `Error Rate %` and `Response Status Distribution` to show `404` activity, and `Request Rate by Endpoint` to attribute it to the product-detail view.
+
+6. Slow responses
+
+```bash
+for i in {1..10}; do
+  curl -s http://localhost:8000/api/slow/ > /dev/null
+done
+```
+
+Look for a clear spike in `Response Latency (p50 / p95 / p99)`. This is the easiest way to make the latency panel visibly change on demand.
+
+---
+
 ## Running tests
 
 ```bash
