@@ -303,7 +303,7 @@ For custom business metrics, use `prometheus_client` directly — `demo/views.py
 | Concern | This demo | Production upgrade |
 |---------|-----------|-------------------|
 | Metrics pipeline | `django-prometheus` only | Add [OpenTelemetry](https://opentelemetry.io/docs/languages/python/) for traces + logs + metrics |
-| Grafana hosting | Self-hosted on EC2 | [Grafana Cloud free tier](https://grafana.com/products/cloud/) (10k series, 14-day retention) |
+| Grafana hosting | Self-hosted on EC2 | Keep Grafana self-hosted; add persistent storage, backups, and access controls |
 | Secrets | `.env.example` via 1Password, or a local `.env` | AWS Secrets Manager or Parameter Store |
 | Metrics exposure | Caddy blocks public `/metrics` | Keep `/metrics` internal or add auth if you must expose it |
 | Alerting | None | Grafana alerting rules or Prometheus Alertmanager |
